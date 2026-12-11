@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="BC Parks 抢营地助手：选公园、入住日期、装备，一点直达官网预订页；按提前 3 个月早上 7 点放号算倒计时，可保存多个备选计划。" />
+    <link rel="icon" href="data:," />
+    <title>BC Parks 抢营地助手</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #e9f1ea;
+        --surface: #ffffff;
+        --text: #12291a;
+        --dim: #4d6a58;
+        --border: #cfe0d2;
+        --accent: #d94f04;
+        --on-accent: #ffffff;
+        --pine: #14532d;
+        --pine-deep: #0c2e1a;
+        --pine-soft: #dcebe0;
+        --header-dim: #a7c4b5;
+        --danger: #b91c1c;
+        --shadow: 0 10px 28px rgba(12, 46, 26, 0.14);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a2415;
+          --surface: #123520;
+          --text: #f2f7f0;
+          --dim: #a7c4b5;
+          --border: #24513a;
+          --accent: #f97316;
+          --on-accent: #ffffff;
+          --pine: #4ade80;
+          --pine-deep: #071c0f;
+          --pine-soft: #17452a;
+          --header-dim: #8fb3a0;
+          --danger: #dc2626;
+          --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, select, input { font: inherit; min-height: 2.5rem; }
+      button { cursor: pointer; }
+      button:disabled { cursor: default; }
+
+      header {
+        background: var(--pine-deep);
+        color: #fff;
+        padding: 1.25rem 1.25rem 1.6rem;
+      }
+      header .rule { margin: 0; font-size: 1.125rem; font-weight: 800; line-height: 1.45; }
+      header .furthest { margin: 0.35rem 0 0; font-size: 0.875rem; color: var(--header-dim); }
+      .wrap { max-width: 42rem; margin: 0 auto; padding: 0 1rem 2.5rem; }
+
+      .card {
+        background: var(--surface);
+        border-radius: 1.5rem;
+        box-shadow: var(--shadow);
+        padding: 1.25rem;
+      }
+      .form-card { margin-top: -0.85rem; position: relative; }
+      label.field-label, .field-label {
+        display: block; margin-bottom: 0.3rem;
+        font-size: 0.875rem; font-weight: 600; color: var(--dim);
+      }
+      .input {
+        width: 100%;
+        border: 1px solid var(--border);
+        border-radius: 0.75rem;
+        background: var(--surface);
+        color: var(--text);
+        padding: 0.7rem 1rem;
+        font-size: 1rem;
+        outline: none;
+      }
+      .input:focus { border-color: var(--pine); }
+      .park-box { position: relative; }
+      .park-list {
+        position: absolute; left: 0; right: 0; top: calc(100% + 0.25rem); z-index: 10;
+        margin: 0; padding: 0; list-style: none;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 0.75rem;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+      .park-list button {
+        display: block; width: 100%; text-align: left;
+        background: none; border: 0; color: var(--text);
+        padding: 0.75rem 1rem; font-size: 1rem;
+      }
+      .park-list button:hover, .park-list button:focus-visible { background: var(--pine-soft); }
+      .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+      .chip {
+        border: 0; border-radius: 999px;
+        padding: 0.5rem 0.8rem;
+        font-size: 0.875rem; font-weight: 600;
+        background: var(--pine-soft); color: var(--text);
+      }
+      .chip.active { background: var(--pine); color: #fff; }
+      @media (prefers-color-scheme: dark) { .chip.active { color: #071c0f; } }
+
+      .grid { display: grid; grid-template-columns: 1fr; gap: 1.25rem; margin-top: 1.25rem; }
+      @media (min-width: 640px) { .grid { grid-template-columns: 1fr 1fr; } }
+      .hint { margin: 0.35rem 0 0; font-size: 0.875rem; color: var(--dim); }
+
+      .stepper { display: flex; align-items: center; gap: 0.75rem; }
+      .stepper button {
+        width: 2.75rem; height: 2.75rem; flex: none;
+        border: 0; border-radius: 999px;
+        background: var(--pine-soft); color: var(--text);
+        font-size: 1.25rem; font-weight: 700; line-height: 1;
+      }
+      .stepper button:disabled { opacity: 0.3; }
+      .stepper .value { min-width: 4rem; text-align: center; font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+      .release {
+        margin-top: 1.5rem;
+        background: var(--pine-soft);
+        border-radius: 1rem;
+        padding: 0.85rem 1rem;
+      }
+      .release .when { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--dim); }
+      .release .count {
+        margin: 0.15rem 0 0;
+        font-size: 1.7rem; font-weight: 800; color: var(--accent);
+        font-variant-numeric: tabular-nums; line-height: 1.25;
+      }
+      .release .open { margin: 0; font-size: 1.25rem; font-weight: 800; color: var(--pine); }
+      .release .open .when-inline { margin-left: 0.5rem; font-size: 0.875rem; font-weight: 500; color: var(--dim); }
+      .trip .release { margin-top: 0.6rem; padding: 0.6rem 0.85rem; }
+      .trip .release .count { font-size: 1.125rem; }
+      .trip .release .open { font-size: 1rem; }
+
+      .grab {
+        display: block; margin-top: 1rem;
+        border-radius: 1rem;
+        background: var(--accent); color: var(--on-accent);
+        padding: 1.15rem 1rem;
+        text-align: center; text-decoration: none;
+        font-size: 1.5rem; font-weight: 800;
+        box-shadow: 0 6px 18px rgba(217, 79, 4, 0.35);
+      }
+      .grab:active { transform: scale(0.99); }
+      .grab.disabled {
+        width: 100%; border: 0;
+        background: var(--border); color: var(--dim);
+        box-shadow: none;
+      }
+      .grab-note { margin: 0.55rem 0 0; text-align: center; font-size: 0.875rem; color: var(--dim); line-height: 1.5; }
+
+      .save-btn {
+        width: 100%; margin-top: 0.85rem;
+        border: 2px solid var(--pine); border-radius: 1rem;
+        background: none; color: var(--pine);
+        padding: 0.8rem 1rem;
+        font-size: 1rem; font-weight: 700;
+      }
+      .save-btn:disabled { opacity: 0.4; }
+      .notice {
+        margin: 0.85rem 0 0;
+        background: var(--pine-soft);
+        border-radius: 0.75rem;
+        padding: 0.8rem 1rem;
+        font-size: 0.875rem; font-weight: 500; line-height: 1.55;
+      }
+
+      section.plans { margin-top: 2rem; }
+      section.plans h2, section.tips h2 { margin: 0; font-size: 1.25rem; font-weight: 800; }
+      .empty {
+        margin: 0.85rem 0 0;
+        background: var(--surface);
+        border-radius: 1rem;
+        padding: 1rem;
+        color: var(--dim); line-height: 1.6;
+      }
+      ul.trips { margin: 0.85rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.85rem; }
+      .trip { background: var(--surface); border-radius: 1.5rem; box-shadow: var(--shadow); padding: 1.25rem; }
+      .trip .name { margin: 0; font-size: 1.125rem; font-weight: 800; }
+      .trip .meta { margin: 0.2rem 0 0; font-size: 0.875rem; color: var(--dim); line-height: 1.55; }
+      .trip .grab { font-size: 1.25rem; padding: 0.95rem 1rem; }
+      .trip .row { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
+      .trip .row button {
+        flex: 1; border: 0; border-radius: 0.75rem;
+        background: var(--pine-soft); color: var(--text);
+        padding: 0.65rem 0.75rem;
+        font-size: 0.875rem; font-weight: 700;
+      }
+      .trip .row button.confirm-delete { background: var(--danger); color: #fff; }
+
+      section.tips { margin-top: 2rem; }
+      section.tips ul { margin: 0.6rem 0 0; padding-left: 1.25rem; line-height: 1.65; font-size: 0.9375rem; }
+      section.tips li + li { margin-top: 0.4rem; }
+
+      footer {
+        margin-top: 1.75rem;
+        font-size: 0.875rem; color: var(--dim); line-height: 1.6;
+      }
+      footer .tools { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+      footer .tools button, footer .tools label {
+        border: 0; border-radius: 999px;
+        background: var(--pine-soft); color: var(--text);
+        padding: 0.55rem 0.9rem;
+        font-size: 0.875rem; font-weight: 700;
+        display: inline-flex; align-items: center; min-height: 2.5rem;
+        cursor: pointer;
+      }
+      footer .tools button:disabled { opacity: 0.4; cursor: default; }
+      .visually-hidden {
+        position: absolute; width: 1px; height: 1px;
+        overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <p class="rule">BC Parks 放号规则：入住前 3 个月，早上 7:00（太平洋时间）</p>
+      <p class="furthest" id="furthest"></p>
+    </header>
+
+    <main class="wrap">
+      <section class="card form-card" aria-label="填行程去抢">
+        <div class="park-box">
+          <label class="field-label" for="park-search" id="park-label">哪个公园（输入英文名搜索）</label>
+          <input class="input" id="park-search" type="text" placeholder="例如 Alice Lake" autocomplete="off" />
+          <ul class="park-list" id="park-list" hidden></ul>
+        </div>
+        <div class="chips" id="popular-chips"></div>
+
+        <div class="grid">
+          <div>
+            <label class="field-label" for="arrival">入住日期</label>
+            <input class="input" id="arrival" type="date" />
+            <p class="hint" id="stay-hint"></p>
+          </div>
+          <div>
+            <label class="field-label" for="equipment">装备</label>
+            <select class="input" id="equipment"></select>
+          </div>
+          <div>
+            <span class="field-label" id="nights-label">住几晚</span>
+            <div class="stepper">
+              <button type="button" id="nights-minus" aria-label="减少住几晚">−</button>
+              <span class="value" id="nights-value"></span>
+              <button type="button" id="nights-plus" aria-label="增加住几晚">+</button>
+            </div>
+          </div>
+          <div>
+            <span class="field-label" id="party-label">几个人</span>
+            <div class="stepper">
+              <button type="button" id="party-minus" aria-label="减少几个人">−</button>
+              <span class="value" id="party-value"></span>
+              <button type="button" id="party-plus" aria-label="增加几个人">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="release" id="release-box"></div>
+
+        <div id="grab-slot"></div>
+        <p class="grab-note">直达 BC Parks 官网该公园的预订页，在官网登录你自己的账号付款；放号时可能要排队，别刷新页面。</p>
+
+        <button type="button" class="save-btn" id="save-btn" disabled>保存为计划（放号早上一点就抢）</button>
+        <p class="notice" id="notice" role="status" hidden></p>
+      </section>
+
+      <section class="plans" aria-label="我的抢营计划">
+        <h2 id="plans-title">我的抢营计划</h2>
+        <div id="plans-slot"></div>
+      </section>
+
+      <section class="card tips" aria-label="抢营小贴士">
+        <h2>放号早上这样抢</h2>
+        <ul>
+          <li>提前一天在 camping.bcparks.ca 注册并登录好账号，银行卡备在手边。</li>
+          <li>6:55 就点「去抢」进官网排队，7:00 放号后直接选营位付款。</li>
+          <li>整段行程在入住日放号时一次订完；放号首日订的订单不能改日期，日期想清楚再下单。</li>
+          <li>热门公园几分钟就没，多存几个备选计划，抢不到马上换。</li>
+        </ul>
+      </section>
+
+      <footer>
+        <p style="margin:0" id="footer-note"></p>
+        <div class="tools">
+          <button type="button" id="export-btn">导出计划备份</button>
+          <label for="import-file">导入计划备份</label>
+          <input class="visually-hidden" type="file" id="import-file" accept="application/json,.json" />
+        </div>
+      </footer>
+    </main>
+
+    <script>
+      "use strict";
+
+      // Park catalog snapshot from the official BC Parks reservation API
+      // (https://camping.bcparks.ca/api/resourceLocation), fetched 2026-12-10.
+      // Each entry: [name, resourceLocationId, mapId]
+      var PARKS = [["Akamina-Kishinena",-2147483648,-2147483361],["Alice Lake",-2147483647,-2147483648],["Allison Lake",-2147483497,-2147483306],["Bamberton",-2147483646,-2147483643],["Bear Creek",-2147483645,-2147483641],["Beatton",-2147483644,-2147483637],["Beaumont",-2147483643,-2147483636],["Beaver Creek",-2147483493,-2147483271],["Berg Lake Trail",-2147483642,-2147483635],["Big Bar Lake",-2147483641,-2147483634],["Birkenhead Lake",-2147483640,-2147483631],["Blanket Creek",-2147483639,-2147483630],["Bowron Lake",-2147483638,-2147483362],["Bromley Rock",-2147483636,-2147483624],["Bugaboo",-2147483635,-2147483360],["Cape Scott",-2147483634,-2147483367],["Carp Lake",-2147483632,-2147483623],["Cathedral",-2147483630,-2147483276],["Champion Lakes",-2147483629,-2147483622],["Charlie Lake",-2147483628,-2147483620],["Conkle Lake",-2147483626,-2147483613],["Cowichan River",-2147483625,-2147483612],["Crooked River",-2147483624,-2147483611],["Cultus Lake",-2147483623,-2147483610],["Desolation Sound Marine",-2147483622,-2147483356],["Dionisio Point",-2147483621,-2147483355],["Discovery Island Marine",-2147483620,-2147483354],["Dry Gulch",-2147483619,-2147483603],["E. C. Manning",-2147483618,-2147483601],["Elk Falls",-2147483617,-2147483593],["Elk Lakes",-2147483616,-2147483352],["Ellison",-2147483615,-2147483591],["Englishman River Falls",-2147483614,-2147483589],["Fillongley",-2147483613,-2147483588],["Fintry",-2147483612,-2147483586],["French Beach",-2147483610,-2147483581],["Garibaldi",-2147483609,-2147483578],["Gladstone",-2147483607,-2147483577],["Golden Ears",-2147483606,-2147483576],["Golden Ears Backcountry",-2147483506,-2147483326],["Goldstream",-2147483605,-2147483570],["Gordon Bay",-2147483604,-2147483566],["Green Lake",-2147483603,-2147483562],["Gwillim Lake",-2147483498,-2147483302],["Halkett Bay Marine",-2147483602,-2147483350],["Herald",-2147483601,-2147483557],["Horsefly Lake",-2147483600,-2147483555],["Inland Lake",-2147483599,-2147483554],["Jedediah Island Marine",-2147483598,-2147483348],["Jimsmith Lake",-2147483503,-2147483311],["Joffre Lakes",-2147483597,-2147483548],["Juan de Fuca",-2147483596,-2147483547],["Juniper Beach",-2147483595,-2147483545],["Kekuli Bay",-2147483594,-2147483542],["Kentucky Alleyne",-2147483593,-2147483541],["Kettle River",-2147483592,-2147483538],["Kikomun Creek",-2147483591,-2147483534],["Kleanza Creek",-2147483590,-2147483529],["Kokanee Creek",-2147483589,-2147483528],["Kokanee Glacier",-2147483588,-2147483346],["Kootenay Lake",-2147483587,-2147483279],["Lac La Hache",-2147483586,-2147483518],["Lac Le Jeune",-2147483585,-2147483516],["Lakelse Lake",-2147483584,-2147483515],["Liard River Hot Springs",-2147483583,-2147483511],["Little Qualicum Falls",-2147483582,-2147483510],["Lockhart Beach",-2147483502,-2147483309],["Loveland Bay",-2147483581,-2147483507],["Mabel Lake",-2147483580,-2147483506],["Main Lake",-2147483579,-2147483345],["Martha Creek",-2147483578,-2147483502],["McDonald Creek",-2147483577,-2147483499],["Meziadin Lake",-2147483576,-2147483495],["Miracle Beach",-2147483575,-2147483492],["Moberly Lake",-2147483574,-2147483487],["Monashee",-2147483573,-2147483344],["Monck",-2147483572,-2147483486],["Montague Harbour Marine",-2147483571,-2147483482],["Morton Lake",-2147483570,-2147483481],["Mount Assiniboine",-2147483569,-2147483480],["Mount Fernie",-2147483568,-2147483479],["Mount Robson",-2147483567,-2147483478],["Mount Seymour",-2147483566,-2147483474],["Moyie Lake",-2147483565,-2147483473],["Muncho Lake",-2147483499,-2147483305],["Nairn Falls",-2147483564,-2147483471],["Norbury Lake",-2147483504,-2147483313],["North Thompson River",-2147483562,-2147483468],["Okanagan Lake North",-2147483561,-2147483464],["Okanagan Lake South",-2147483560,-2147483463],["Otter Lake",-2147483559,-2147483459],["Paarens Beach",-2147483558,-2147483458],["Paul Lake",-2147483557,-2147483457],["Peace Arch",-2147483556,-2147483454],["Pilot Bay",-2147483555,-2147483343],["Pirates Cove Marine",-2147483553,-2147483342],["Porpoise Bay",-2147483551,-2147483452],["Porteau Cove",-2147483550,-2147483449],["Premier Lake",-2147483549,-2147483444],["Prudhomme Lake",-2147483548,-2147483441],["Purden Lake",-2147483547,-2147483439],["Raft Cove",-2147483546,-2147483341],["Rathtrevor Beach",-2147483545,-2147483437],["Red Bluff",-2147483544,-2147483431],["Rolley Lake",-2147483543,-2147483430],["Rosebery",-2147483542,-2147483428],["Ruckle",-2147483541,-2147483426],["Saltery Bay",-2147483540,-2147483422],["Sasquatch",-2147483539,-2147483420],["Saysutshun (Newcastle Island Marine)",-2147483563,-2147483470],["Shuswap Lake",-2147483536,-2147483414],["Silver Lake",-2147483535,-2147483410],["Skagit Valley",-2147483534,-2147483368],["Skihist",-2147483487,-2147483236],["Smelt Bay",-2147483533,-2147483404],["Sowchea Bay",-2147483532,-2147483403],["Sproat Lake",-2147483531,-2147483402],["Stamp River",-2147483530,-2147483401],["Steelhead",-2147483486,-2147483234],["Stemwinder",-2147483528,-2147483400],["Strathcona",-2147483527,-2147483399],["Strathcona Backcountry",-2147483526,-2147483255],["Summit Lake - Nakusp",-2147483525,-2147483395],["Swan Lake",-2147483524,-2147483393],["Sx̱ótsaqel / Chilliwack Lake",-2147483627,-2147483619],["Syringa",-2147483521,-2147483391],["Taylor Arm",-2147483520,-2147483386],["Ten Mile Lake",-2147483519,-2147483385],["Top of the World",-2147483518,-2147483339],["Tribune Bay",-2147483488,-2147483242],["Tweedsmuir South",-2147483516,-2147483381],["Tyhee Lake",-2147483515,-2147483378],["Tā Ch'ilā [a.k.a. Boya Lake]",-2147483637,-2147483626],["Wallace Island Marine",-2147483514,-2147483337],["Wasa Lake",-2147483513,-2147483376],["Wells Gray - Clearwater Lake & Falls Creek",-2147483492,-2147483265],["Wells Gray - Mahood Lake",-2147483512,-2147483374],["Wells Gray - Murtle Lake",-2147483511,-2147483335],["West Lake",-2147483510,-2147483371],["Whiskers Point",-2147483509,-2147483370],["Whiteswan Lake",-2147483508,-2147483334],["Yahk",-2147483500,-2147483310],["sx̌ʷəx̌ʷnitkʷ (Okanagan Falls)",-2147483522,-2147483466],["sẁiẁs (Haynes Point)",-2147483523,-2147483558]];
+
+      var EQUIPMENT = [
+        { subEquipmentId: -32768, label: "1 顶帐篷" },
+        { subEquipmentId: -32767, label: "2 顶帐篷" },
+        { subEquipmentId: -32766, label: "3 顶帐篷" },
+        { subEquipmentId: -32765, label: "面包车 / 露营车 (Van/Camper)" },
+        { subEquipmentId: -32764, label: "拖车 ≤ 18 ft" },
+        { subEquipmentId: -32763, label: "拖车或房车 ≤ 32 ft" },
+        { subEquipmentId: -32762, label: "拖车或房车 > 32 ft" }
+      ];
+      var POPULAR = ["Alice Lake", "Porteau Cove", "Golden Ears", "Cultus Lake", "Rathtrevor Beach", "Sasquatch"];
+      var STORAGE_KEY = "bcparks-grabber-trips-v1";
+      var TZ = "America/Vancouver";
+
+      var parks = PARKS.map(function (p) {
+        return { name: p[0], resourceLocationId: p[1], mapId: p[2] };
+      });
+
+      // ---------- date / release math ----------
+      function addDays(dateStr, days) {
+        var d = new Date(dateStr + "T00:00:00Z");
+        d.setUTCDate(d.getUTCDate() + days);
+        return d.toISOString().slice(0, 10);
+      }
+      function shiftMonths(dateStr, delta) {
+        var parts = dateStr.split("-").map(Number);
+        var total = parts[0] * 12 + (parts[1] - 1) + delta;
+        var y = Math.floor(total / 12);
+        var m = (total % 12) + 1;
+        var lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        var d = Math.min(parts[2], lastDay);
+        return y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+      }
+      function releaseDateStr(arrivalDate) { return shiftMonths(arrivalDate, -3); }
+
+      // Milliseconds since epoch for a wall-clock time in America/Vancouver.
+      function zonedToUtcMs(y, m, d, hh, mm) {
+        var guess = Date.UTC(y, m - 1, d, hh, mm);
+        var parts = new Intl.DateTimeFormat("en-US", {
+          timeZone: TZ, hour12: false,
+          year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit", second: "2-digit"
+        }).formatToParts(new Date(guess));
+        function get(type) {
+          for (var i = 0; i < parts.length; i++) {
+            if (parts[i].type === type) return Number(parts[i].value);
+          }
+          return 0;
+        }
+        var asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second"));
+        return guess - (asUtc - guess);
+      }
+      function releaseInstantMs(arrivalDate) {
+        var p = releaseDateStr(arrivalDate).split("-").map(Number);
+        return zonedToUtcMs(p[0], p[1], p[2], 7, 0);
+      }
+      function todayVancouver(now) {
+        var parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit"
+        }).formatToParts(now);
+        function get(type) {
+          for (var i = 0; i < parts.length; i++) {
+            if (parts[i].type === type) return parts[i].value;
+          }
+          return "01";
+        }
+        return get("year") + "-" + get("month") + "-" + get("day");
+      }
+      function furthestBookableArrival(now) { return shiftMonths(todayVancouver(now), 3); }
+
+      var WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+      function formatDateZh(dateStr) {
+        var p = dateStr.split("-").map(Number);
+        var weekday = WEEKDAYS[new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()] || "";
+        return p[0] + "年" + p[1] + "月" + p[2] + "日 " + weekday;
+      }
+      function formatCountdown(msLeft) {
+        var totalSec = Math.max(0, Math.floor(msLeft / 1000));
+        var days = Math.floor(totalSec / 86400);
+        var hours = Math.floor((totalSec % 86400) / 3600);
+        var mins = Math.floor((totalSec % 3600) / 60);
+        var secs = totalSec % 60;
+        function pad(n) { return String(n).padStart(2, "0"); }
+        if (days > 0) return days + " 天 " + pad(hours) + ":" + pad(mins) + ":" + pad(secs);
+        return pad(hours) + ":" + pad(mins) + ":" + pad(secs);
+      }
+      function equipmentLabel(id) {
+        for (var i = 0; i < EQUIPMENT.length; i++) {
+          if (EQUIPMENT[i].subEquipmentId === id) return EQUIPMENT[i].label;
+        }
+        return "帐篷";
+      }
+      function bookingUrl(park, arrivalDate, nights, subEquipmentId, partySize) {
+        var params = new URLSearchParams({
+          resourceLocationId: String(park.resourceLocationId),
+          mapId: String(park.mapId),
+          searchTabGroupId: "0",
+          bookingCategoryId: "0",
+          startDate: arrivalDate,
+          endDate: addDays(arrivalDate, nights),
+          nights: String(nights),
+          isReserving: "true",
+          equipmentId: "-32768",
+          subEquipmentId: String(subEquipmentId),
+          partySize: String(partySize)
+        });
+        return "https://camping.bcparks.ca/create-booking/results?" + params.toString();
+      }
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      // ---------- state ----------
+      var state = {
+        park: null,
+        arrivalDate: furthestBookableArrival(new Date()),
+        nights: 2,
+        subEquipmentId: -32768,
+        partySize: 4,
+        confirmDeleteId: null
+      };
+
+      function loadTrips() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          var parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return [];
+          return parsed.filter(isValidTrip);
+        } catch (e) {
+          return [];
+        }
+      }
+      function isValidTrip(t) {
+        return t && typeof t === "object" &&
+          typeof t.parkName === "string" && t.parkName.length > 0 &&
+          Number.isFinite(t.resourceLocationId) && Number.isFinite(t.mapId) &&
+          /^\d{4}-\d{2}-\d{2}$/.test(t.arrivalDate || "") &&
+          Number.isFinite(t.nights) && t.nights >= 1 && t.nights <= 14 &&
+          Number.isFinite(t.subEquipmentId) &&
+          Number.isFinite(t.partySize) && t.partySize >= 1 && t.partySize <= 8;
+      }
+      function tripKey(t) {
+        return [t.resourceLocationId, t.arrivalDate, t.nights, t.subEquipmentId, t.partySize].join("|");
+      }
+      var trips = loadTrips();
+      function persistTrips() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(trips)); } catch (e) { /* private mode: plans live for this session */ }
+      }
+      function sortedTrips() {
+        return trips.slice().sort(function (a, b) {
+          return releaseInstantMs(a.arrivalDate) - releaseInstantMs(b.arrivalDate);
+        });
+      }
+
+      // ---------- elements ----------
+      function $(id) { return document.getElementById(id); }
+      var parkInput = $("park-search");
+      var parkList = $("park-list");
+      var arrivalInput = $("arrival");
+      var equipmentSelect = $("equipment");
+      var noticeEl = $("notice");
+
+      function showNotice(text) {
+        noticeEl.textContent = text;
+        noticeEl.hidden = !text;
+      }
+
+      // ---------- release status rendering ----------
+      function releaseHtml(arrivalDate, now) {
+        var left = releaseInstantMs(arrivalDate) - now;
+        if (left <= 0) {
+          return '<p class="open">✅ 已开抢<span class="when-inline">放号：' +
+            escapeHtml(formatDateZh(releaseDateStr(arrivalDate))) + " 早上 7:00</span></p>";
+        }
+        return '<p class="when">放号：' + escapeHtml(formatDateZh(releaseDateStr(arrivalDate))) +
+          ' 早上 7:00（太平洋时间）</p>' +
+          '<p class="count" data-countdown="' + escapeHtml(arrivalDate) + '">距放号还有 ' +
+          formatCountdown(left) + "</p>";
+      }
+      function tickCountdowns() {
+        var now = Date.now();
+        var nodes = document.querySelectorAll("[data-countdown]");
+        var needsRerender = false;
+        nodes.forEach(function (node) {
+          var left = releaseInstantMs(node.getAttribute("data-countdown")) - now;
+          if (left <= 0) { needsRerender = true; return; }
+          node.textContent = "距放号还有 " + formatCountdown(left);
+        });
+        if (needsRerender) { renderForm(); renderPlans(); }
+      }
+
+      // ---------- form ----------
+      function isValid() {
+        return state.park !== null && /^\d{4}-\d{2}-\d{2}$/.test(state.arrivalDate);
+      }
+      function renderChips() {
+        var slot = $("popular-chips");
+        slot.innerHTML = "";
+        POPULAR.forEach(function (name) {
+          var p = null;
+          for (var i = 0; i < parks.length; i++) if (parks[i].name === name) p = parks[i];
+          if (!p) return;
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "chip" + (state.park && state.park.resourceLocationId === p.resourceLocationId ? " active" : "");
+          btn.textContent = name;
+          btn.setAttribute("aria-label", "选择公园 " + name);
+          btn.addEventListener("click", function () { pickPark(p); });
+          slot.appendChild(btn);
+        });
+      }
+      function renderForm() {
+        $("furthest").textContent =
+          "今天能订到的最远入住日：" + formatDateZh(furthestBookableArrival(new Date()));
+        $("park-label").textContent =
+          "哪个公园（输入英文名搜索，共 " + parks.length + " 个）";
+        arrivalInput.value = state.arrivalDate;
+        equipmentSelect.value = String(state.subEquipmentId);
+        $("stay-hint").textContent = /^\d{4}-\d{2}-\d{2}$/.test(state.arrivalDate)
+          ? formatDateZh(state.arrivalDate) + " 入住 · " +
+            formatDateZh(addDays(state.arrivalDate, state.nights)) + " 离开"
+          : "";
+        $("nights-value").textContent = state.nights + " 晚";
+        $("party-value").textContent = state.partySize + " 人";
+        $("nights-minus").disabled = state.nights <= 1;
+        $("nights-plus").disabled = state.nights >= 14;
+        $("party-minus").disabled = state.partySize <= 1;
+        $("party-plus").disabled = state.partySize >= 8;
+
+        if (/^\d{4}-\d{2}-\d{2}$/.test(state.arrivalDate)) {
+          $("release-box").innerHTML = releaseHtml(state.arrivalDate, Date.now());
+          $("release-box").hidden = false;
+        } else {
+          $("release-box").hidden = true;
+        }
+
+        var slot = $("grab-slot");
+        if (isValid()) {
+          slot.innerHTML =
+            '<a class="grab" target="_blank" rel="noreferrer" href="' +
+            escapeHtml(bookingUrl(state.park, state.arrivalDate, state.nights, state.subEquipmentId, state.partySize)) +
+            '">立即去抢 →</a>';
+        } else {
+          slot.innerHTML = '<button type="button" class="grab disabled" disabled>先选一个公园</button>';
+        }
+        $("save-btn").disabled = !isValid();
+        renderChips();
+      }
+      function pickPark(p) {
+        state.park = p;
+        parkInput.value = p.name;
+        parkList.hidden = true;
+        showNotice("");
+        renderForm();
+      }
+      function renderParkList() {
+        var q = parkInput.value.trim().toLowerCase();
+        if (!q) { parkList.hidden = true; parkList.innerHTML = ""; return; }
+        var matches = parks.filter(function (p) {
+          return p.name.toLowerCase().indexOf(q) !== -1;
+        }).slice(0, 8);
+        if (matches.length === 0) { parkList.hidden = true; parkList.innerHTML = ""; return; }
+        parkList.innerHTML = "";
+        matches.forEach(function (p) {
+          var li = document.createElement("li");
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = p.name;
+          btn.addEventListener("click", function () { pickPark(p); });
+          li.appendChild(btn);
+          parkList.appendChild(li);
+        });
+        parkList.hidden = false;
+      }
+
+      parkInput.addEventListener("input", function () {
+        state.park = null;
+        renderParkList();
+        renderForm();
+      });
+      parkInput.addEventListener("focus", renderParkList);
+      parkInput.addEventListener("blur", function () {
+        setTimeout(function () { parkList.hidden = true; }, 200);
+      });
+      arrivalInput.addEventListener("change", function () {
+        state.arrivalDate = arrivalInput.value;
+        renderForm();
+      });
+      equipmentSelect.addEventListener("change", function () {
+        state.subEquipmentId = Number(equipmentSelect.value);
+        renderForm();
+      });
+      $("nights-minus").addEventListener("click", function () { state.nights = Math.max(1, state.nights - 1); renderForm(); });
+      $("nights-plus").addEventListener("click", function () { state.nights = Math.min(14, state.nights + 1); renderForm(); });
+      $("party-minus").addEventListener("click", function () { state.partySize = Math.max(1, state.partySize - 1); renderForm(); });
+      $("party-plus").addEventListener("click", function () { state.partySize = Math.min(8, state.partySize + 1); renderForm(); });
+
+      $("save-btn").addEventListener("click", function () {
+        if (!isValid()) return;
+        var trip = {
+          id: Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+          parkName: state.park.name,
+          resourceLocationId: state.park.resourceLocationId,
+          mapId: state.park.mapId,
+          arrivalDate: state.arrivalDate,
+          nights: state.nights,
+          subEquipmentId: state.subEquipmentId,
+          partySize: state.partySize
+        };
+        var exists = trips.some(function (t) { return tripKey(t) === tripKey(trip); });
+        if (exists) {
+          showNotice("这个计划已经保存过了，在下面「我的抢营计划」里。");
+          return;
+        }
+        trips.push(trip);
+        persistTrips();
+        renderPlans();
+        showNotice("已保存：" + trip.parkName + " " + formatDateZh(trip.arrivalDate) +
+          " 入住，放号早上点下面计划里的「去抢」就行。");
+      });
+
+      // ---------- plans ----------
+      function renderPlans() {
+        var rows = sortedTrips();
+        $("plans-title").textContent =
+          "我的抢营计划" + (rows.length > 0 ? "（" + rows.length + "）" : "");
+        $("export-btn").disabled = rows.length === 0;
+        var slot = $("plans-slot");
+        if (rows.length === 0) {
+          slot.innerHTML = '<p class="empty">还没有保存的计划。上面填好行程点「保存为计划」，' +
+            "热门公园建议多存一两个备选，放号早上抢不到立刻换下一个。</p>";
+          return;
+        }
+        var now = Date.now();
+        slot.innerHTML = "";
+        var ul = document.createElement("ul");
+        ul.className = "trips";
+        rows.forEach(function (t) {
+          var li = document.createElement("li");
+          li.className = "trip";
+          var url = bookingUrl(
+            { name: t.parkName, resourceLocationId: t.resourceLocationId, mapId: t.mapId },
+            t.arrivalDate, t.nights, t.subEquipmentId, t.partySize
+          );
+          li.innerHTML =
+            '<p class="name">' + escapeHtml(t.parkName) + "</p>" +
+            '<p class="meta">' + escapeHtml(formatDateZh(t.arrivalDate)) + " 入住 · " +
+              t.nights + " 晚 · " + escapeHtml(equipmentLabel(t.subEquipmentId)) + " · " +
+              t.partySize + " 人</p>" +
+            '<div class="release">' + releaseHtml(t.arrivalDate, now) + "</div>" +
+            '<a class="grab" target="_blank" rel="noreferrer" aria-label="去抢 ' +
+              escapeHtml(t.parkName) + " " + escapeHtml(t.arrivalDate) + '" href="' +
+              escapeHtml(url) + '">去抢 →</a>';
+
+          var row = document.createElement("div");
+          row.className = "row";
+          var loadBtn = document.createElement("button");
+          loadBtn.type = "button";
+          loadBtn.textContent = "载入修改";
+          loadBtn.setAttribute("aria-label", "载入计划 " + t.parkName);
+          loadBtn.addEventListener("click", function () {
+            state.park = { name: t.parkName, resourceLocationId: t.resourceLocationId, mapId: t.mapId };
+            parkInput.value = t.parkName;
+            state.arrivalDate = t.arrivalDate;
+            state.nights = t.nights;
+            state.subEquipmentId = t.subEquipmentId;
+            state.partySize = t.partySize;
+            showNotice("");
+            renderForm();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          });
+          row.appendChild(loadBtn);
+
+          var delBtn = document.createElement("button");
+          delBtn.type = "button";
+          if (state.confirmDeleteId === t.id) {
+            delBtn.className = "confirm-delete";
+            delBtn.textContent = "确认删除？";
+            delBtn.setAttribute("aria-label", "确认删除计划 " + t.parkName);
+            delBtn.addEventListener("click", function () {
+              trips = trips.filter(function (x) { return x.id !== t.id; });
+              state.confirmDeleteId = null;
+              persistTrips();
+              renderPlans();
+            });
+          } else {
+            delBtn.textContent = "删除";
+            delBtn.setAttribute("aria-label", "删除计划 " + t.parkName);
+            delBtn.addEventListener("click", function () {
+              state.confirmDeleteId = t.id;
+              renderPlans();
+            });
+          }
+          row.appendChild(delBtn);
+          li.appendChild(row);
+          ul.appendChild(li);
+        });
+        slot.appendChild(ul);
+      }
+
+      // ---------- export / import ----------
+      $("export-btn").addEventListener("click", function () {
+        var blob = new Blob([JSON.stringify(trips, null, 2)], { type: "application/json" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "bcparks-trips.json";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      });
+      $("import-file").addEventListener("change", function (event) {
+        var file = event.target.files && event.target.files[0];
+        event.target.value = "";
+        if (!file) return;
+        file.text().then(function (text) {
+          var parsed;
+          try { parsed = JSON.parse(text); } catch (e) {
+            showNotice("导入失败：这个文件不是有效的计划备份。");
+            return;
+          }
+          if (!Array.isArray(parsed)) {
+            showNotice("导入失败：这个文件不是有效的计划备份。");
+            return;
+          }
+          var added = 0;
+          parsed.forEach(function (t) {
+            if (!isValidTrip(t)) return;
+            var exists = trips.some(function (x) { return tripKey(x) === tripKey(t); });
+            if (exists) return;
+            trips.push({
+              id: Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "-" + added,
+              parkName: t.parkName,
+              resourceLocationId: t.resourceLocationId,
+              mapId: t.mapId,
+              arrivalDate: t.arrivalDate,
+              nights: t.nights,
+              subEquipmentId: t.subEquipmentId,
+              partySize: t.partySize
+            });
+            added++;
+          });
+          persistTrips();
+          renderPlans();
+          showNotice(added > 0
+            ? "已导入 " + added + " 个计划。"
+            : "没有新计划导入（可能都已经保存过了）。");
+        }).catch(function () {
+          showNotice("导入失败，请再试一次。");
+        });
+      });
+
+      // ---------- init ----------
+      EQUIPMENT.forEach(function (e) {
+        var opt = document.createElement("option");
+        opt.value = String(e.subEquipmentId);
+        opt.textContent = e.label;
+        equipmentSelect.appendChild(opt);
+      });
+      $("footer-note").textContent =
+        "公园名单来源：BC Parks 官网（2026年12月10日名单，共 " + parks.length +
+        " 个）。保存的计划只存在这台设备的浏览器里，换手机或清浏览器数据前先导出备份。";
+      renderForm();
+      renderPlans();
+      setInterval(tickCountdowns, 1000);
+    </script>
+  </body>
+</html>
