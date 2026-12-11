@@ -58,6 +58,19 @@
         color: #fff;
         padding: 1.25rem 1.25rem 1.6rem;
       }
+      header .feedback-row {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 1rem; margin-bottom: 1rem;
+      }
+      header .feedback-hint { margin: 0; font-size: 0.875rem; color: var(--header-dim); }
+      header .feedback-btn {
+        flex: none; display: inline-flex; align-items: center;
+        min-height: 2.75rem; padding: 0.65rem 1.1rem;
+        border-radius: 999px; background: #fff; color: var(--pine-deep);
+        font-weight: 800; text-decoration: none;
+      }
+      header .feedback-btn:active { transform: scale(0.99); }
+      header .feedback-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
       header .rule { margin: 0; font-size: 1.125rem; font-weight: 800; line-height: 1.45; }
       header .furthest { margin: 0.35rem 0 0; font-size: 0.875rem; color: var(--header-dim); }
       .wrap { max-width: 42rem; margin: 0 auto; padding: 0 1rem 2.5rem; }
@@ -224,6 +237,10 @@
   </head>
   <body>
     <header>
+      <div class="feedback-row">
+        <p class="feedback-hint">有想法或建议？</p>
+        <a class="feedback-btn" target="_blank" rel="noreferrer" href="https://docs.google.com/forms/d/e/1FAIpQLSejursTxLfbCkOtgtpgx3N2EVM47ncC-vakIMhEeZoAi44fCQ/viewform">反馈意见</a>
+      </div>
       <p class="rule">BC Parks 放号规则：入住前 3 个月，早上 7:00（太平洋时间）</p>
       <p class="furthest" id="furthest"></p>
     </header>
